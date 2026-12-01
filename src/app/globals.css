@@ -1,0 +1,104 @@
+@import "tailwindcss";
+
+/* Paleta y medidas de la Opción 1 · Lila Boutique */
+@theme {
+  --color-ink: #2e2733;
+  --color-muted: #5f5b63;
+  --color-accent: #6e4f9e;
+  --color-accent-dark: #4f3478;
+
+  --color-lilac: #b79ad9; /* logo y decoración, no para texto pequeño */
+  --color-lilac-text: #9a7bcb; /* textos en script sobre blanco */
+  --color-lilac-soft: #cdb6ec; /* logo sobre fondo oscuro */
+  --color-lilac-mist: #e6d9f5; /* script sobre morado */
+  --color-lilac-haze: #efe7f8; /* párrafo sobre morado */
+  --color-lavender: #f1e9f9;
+  --color-tint: #fbf8fd;
+
+  --color-teal: #1f7a84;
+  --color-teal-ink: #1a6b74;
+  --color-mint: #e3f3f5;
+  --color-teal-logo: #3fa9b5;
+  --color-teal-footer: #6cc4cd;
+  --color-gray-logo: #8c8a8e;
+
+  --color-footer-text: #e9e3ee;
+  --color-footer-muted: #b9b4be;
+  --color-line: #d9cbe8;
+  --color-line-soft: #f0eaf5;
+
+  --container-site: 81rem;
+  --spacing-gutter: clamp(1.25rem, 5vw, 4.5rem);
+  --radius-card: 1.5rem;
+
+  --shadow-card: 0 1px 2px rgb(46 39 51 / 0.06);
+  --shadow-float: 0 12px 32px rgb(46 39 51 / 0.16);
+  --shadow-sticker: 0 8px 24px rgb(46 39 51 / 0.12);
+}
+
+/* Las variables las crea next/font en <html> */
+@theme inline {
+  --font-sans: var(--font-jost), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-cormorant), ui-serif, Georgia, serif;
+  --font-script: var(--font-sacramento), cursive;
+}
+
+/* Contenedor centrado con márgenes laterales fluidos */
+@utility page-wrap {
+  width: min(var(--container-site), 100% - 2 * var(--spacing-gutter));
+  margin-inline: auto;
+}
+
+@layer base {
+  html {
+    scroll-padding-top: 6rem;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
+  }
+
+  body {
+    background-color: var(--color-white);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-accent);
+    outline-offset: 3px;
+  }
+
+  .on-accent :focus-visible {
+    outline-color: var(--color-white);
+  }
+
+  [tabindex="-1"]:focus {
+    outline: none;
+  }
+
+  ::selection {
+    background-color: var(--color-lavender);
+    color: var(--color-accent-dark);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
