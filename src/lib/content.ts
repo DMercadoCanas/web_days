@@ -1,5 +1,5 @@
 /**
- * Contenido de la página de inicio.
+ * Contenido de la página de inicio. Las tortas del catálogo están en catalog.ts.
  * Por ahora vive aquí (sin base de datos). Más adelante saldrá del panel de Payload,
  * con la misma forma de datos para que los componentes no cambien.
  */
@@ -18,7 +18,7 @@ import { waMessages } from "./site";
 export type Photo = { src: StaticImageData; alt: string };
 
 export const navLinks = [
-  { label: "Tortas", href: "/#tortas" },
+  { label: "Tortas", href: "/tortas" },
   { label: "Mini cakes", href: "/#mini" },
   { label: "Postres de mesa", href: "/#mini" },
   { label: "Personaliza", href: "/#personaliza" },
@@ -35,53 +35,6 @@ export const heroPhotos = {
     alt: "Tortas en forma de corazón, blancas, con mariposas rosadas",
   },
 } satisfies Record<string, Photo>;
-
-export type FeaturedCake = {
-  slug: string;
-  name: string;
-  tag: string;
-  description: string;
-  photo: Photo;
-  /** Cómo se nombra la torta en el mensaje de WhatsApp. */
-  orderAs: string;
-};
-
-export const featuredCakes: FeaturedCake[] = [
-  {
-    slug: "brownie-cake",
-    name: "Brownie cake",
-    tag: "La estrella",
-    description: "Brownie húmedo y chocolatoso, coronado con flores naturales o con tu mensaje.",
-    photo: { src: brownieCake, alt: "Torta de brownie con margaritas rosadas y topper dorado de cumpleaños" },
-    orderAs: "la Brownie cake",
-  },
-  {
-    slug: "brownie-con-arequipe",
-    name: "Brownie con arequipe",
-    tag: "Corazón vintage",
-    description: "Capas de brownie y arequipe con decorado vintage, perlas y topper dorado.",
-    photo: { src: tortaCorazonArequipe, alt: "Torta corazón rosada con perlas y topper dorado" },
-    orderAs: "la torta de brownie con arequipe (corazón vintage)",
-  },
-  {
-    slug: "trufa-de-chocolate",
-    name: "Trufa de chocolate",
-    tag: "Para chocolateros",
-    description: "Chocolate intenso con cobertura de trufa, flores naturales y topper a tu gusto.",
-    photo: { src: trufaChocolate, alt: "Torta de trufa de chocolate cubierta de margaritas fucsia" },
-    orderAs: "la torta de trufa de chocolate",
-  },
-  {
-    slug: "fresas-con-crema",
-    name: "Fresas con crema",
-    tag: "Para regalar",
-    description: "Fresas frescas y crema batida, con lazo y caja lista para sorprender.",
-    photo: { src: fresasConCrema, alt: "Torta de fresas con crema y lazo rojo junto a una caja de regalo" },
-    orderAs: "la torta de fresas con crema",
-  },
-];
-
-export const moreFlavors = ["zanahoria", "Oreo", "Milo"];
 
 export const customizePhotos = {
   wide: {

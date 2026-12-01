@@ -4,6 +4,7 @@ import { Customize } from "@/components/Customize";
 import { FeaturedCakes } from "@/components/FeaturedCakes";
 import { Hero } from "@/components/Hero";
 import { InstagramStrip } from "@/components/InstagramStrip";
+import { JsonLd } from "@/components/JsonLd";
 import { MiniCakes } from "@/components/MiniCakes";
 import { Testimonials } from "@/components/Testimonials";
 import { heroPhotos } from "@/lib/content";
@@ -35,10 +36,7 @@ const jsonLd = {
 export default function HomePage() {
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
-      />
+      <JsonLd data={jsonLd} />
       <Hero />
       <FeaturedCakes />
       <Customize />

@@ -18,12 +18,12 @@ export function SiteHeader() {
           <ul className="flex flex-col lg:mx-auto lg:flex-row lg:flex-wrap lg:items-center lg:gap-x-7 lg:gap-y-2">
             {navLinks.map((link) => (
               <li key={link.label}>
-                <a
+                <Link
                   href={link.href}
                   className="flex min-h-12 items-center border-b border-line-soft text-base font-medium text-ink transition-colors hover:text-accent lg:min-h-0 lg:border-0 lg:py-1 lg:text-[15px]"
                 >
                   {link.label}
-                </a>
+                </Link>
               </li>
             ))}
           </ul>

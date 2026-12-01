@@ -7,11 +7,21 @@ type SectionHeadingProps = {
   title: ReactNode;
   intro?: ReactNode;
   align?: "center" | "start";
+  /** h1 cuando el encabezado es el título de la página. */
+  as?: "h1" | "h2";
   className?: string;
 };
 
 /** Palabra en script + título en Cormorant + párrafo opcional. */
-export function SectionHeading({ id, script, title, intro, align = "center", className }: SectionHeadingProps) {
+export function SectionHeading({
+  id,
+  script,
+  title,
+  intro,
+  align = "center",
+  as: Heading = "h2",
+  className,
+}: SectionHeadingProps) {
   return (
     <div
       className={cx(
@@ -21,9 +31,15 @@ export function SectionHeading({ id, script, title, intro, align = "center", cla
       )}
     >
       <p className="font-script text-[36px] leading-none text-lilac-text sm:text-[40px]">{script}</p>
-      <h2 id={id} className="font-serif text-[clamp(34px,4vw,56px)] font-medium leading-[1.05]">
+      <Heading
+        id={id}
+        className={cx(
+          "font-serif font-medium leading-[1.05]",
+          Heading === "h1" ? "text-[clamp(40px,5vw,68px)]" : "text-[clamp(34px,4vw,56px)]",
+        )}
+      >
         {title}
-      </h2>
+      </Heading>
       {intro ? <p className="max-w-[560px] text-[17px] leading-relaxed text-muted">{intro}</p> : null}
     </div>
   );

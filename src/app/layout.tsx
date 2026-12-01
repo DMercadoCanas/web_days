@@ -4,6 +4,7 @@ import { AnnouncementBar } from "@/components/AnnouncementBar";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { WhatsAppFab } from "@/components/WhatsAppFab";
+import { baseOpenGraph } from "@/lib/seo";
 import { site, siteUrl } from "@/lib/site";
 import "./globals.css";
 
@@ -37,13 +38,8 @@ export const metadata: Metadata = {
   title: { default: title, template: `%s · ${site.name}` },
   description: site.description,
   applicationName: site.name,
-  openGraph: {
-    type: "website",
-    locale: "es_CO",
-    siteName: site.name,
-    title,
-    description: shareDescription,
-  },
+  // Las páginas internas arman sus propios bloques con pageMetadata() (src/lib/seo.ts).
+  openGraph: { ...baseOpenGraph, title, description: shareDescription },
   twitter: { card: "summary_large_image", title, description: shareDescription },
   formatDetection: { telephone: false },
 };

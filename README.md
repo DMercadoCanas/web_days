@@ -1,6 +1,7 @@
 # Day’s Cakes & Brunch: sitio web
 
-Landing de **Day’s Cakes & Brunch** (Barranquilla), con el diseño «Opción 1 · Lila Boutique».
+Sitio de **Day’s Cakes & Brunch** (Barranquilla), con el diseño «Opción 1 · Lila Boutique»: página de inicio
+y catálogo de tortas con una ficha por torta.
 Por ahora es solo frontend: no usa base de datos y todos los pedidos llegan por WhatsApp.
 
 ## Tecnologías
@@ -34,21 +35,34 @@ Luego abre http://localhost:3000.
 
 ```
 src/
-  app/          layout, página de inicio, 404 y metadatos (ícono, imagen para compartir, robots, sitemap)
-  components/   un componente por sección de la página
+  app/            layout, página de inicio, 404 y metadatos (ícono, imagen para compartir, robots, sitemap)
+    tortas/       catálogo (/tortas) y ficha de cada torta (/tortas/[slug])
+  components/     secciones de la página y piezas compartidas (tarjeta de torta, ruta de navegación…)
   lib/
-    site.ts     datos del negocio, WhatsApp y mensajes prellenados
-    content.ts  tortas, pasos, mini cakes, testimonios y fotos
-    ui.ts       estilos de los botones
-  assets/img/   fotos que usa el sitio
+    site.ts       datos del negocio, WhatsApp y mensajes prellenados
+    catalog.ts    tortas del catálogo y textos de la ficha
+    content.ts    resto del inicio: pasos, mini cakes, testimonios y fotos
+    seo.ts        metadatos para compartir y datos estructurados
+    ui.ts         estilos de los botones
+  assets/img/     fotos que usa el sitio
 ```
 
 ## Dónde editar
 
 - **Teléfono, redes y mensajes de WhatsApp:** `src/lib/site.ts`.
-- **Tortas, precios, pasos, testimonios y fotos:** `src/lib/content.ts`.
+- **Tortas del catálogo:** `src/lib/catalog.ts`. Cada torta de la lista tiene su ficha en `/tortas/<slug>`, y las
+  que llevan `featured: true` salen en «Las más pedidas» del inicio.
+- **Mini cakes, precios, pasos, testimonios y fotos del inicio:** `src/lib/content.ts`.
 - **Colores, fuentes y medidas:** el bloque `@theme` de `src/app/globals.css`.
-- **Fotos:** reemplaza el archivo en `src/assets/img/` con el mismo nombre, o agrega uno nuevo e impórtalo en `content.ts`.
+- **Fotos:** reemplaza el archivo en `src/assets/img/` con el mismo nombre, o agrega uno nuevo e impórtalo en
+  `catalog.ts` o `content.ts`.
+
+### Agregar una torta
+
+1. Guarda la foto en `src/assets/img/` e impórtala al inicio de `src/lib/catalog.ts`.
+2. Copia un bloque de la lista `cakes` y cambia sus datos. El `slug` es el final de la URL (`/tortas/<slug>`):
+   en minúsculas, sin tildes y con guiones.
+3. Listo: el catálogo, la ficha y el sitemap se actualizan solos al compilar.
 
 ## Publicar en Netlify (plan gratis)
 
@@ -59,7 +73,8 @@ src/
 ## Pendiente por confirmar con el negocio
 
 - Logo en alta resolución o vectorial. El de Instagram mide 150 px, así que el logo del sitio está hecho con texto.
-- Fotos en mejor resolución. Las actuales vienen de Instagram (480 a 640 px).
+- Fotos en mejor resolución, sobre todo para las fichas, donde se ven grandes. Las actuales vienen de Instagram
+  y miden entre 360 y 640 px de ancho.
 - Precios. Solo se conoce «Mini cakes desde $20.000».
 - Si existe la línea de brunch y qué incluye.
 - Anticipación para pedidos, métodos de pago y costo del domicilio.
@@ -67,6 +82,6 @@ src/
 ## Próximas fases
 
 1. Panel para la dueña (Payload CMS en `/admin`) con Postgres en Neon y fotos en Cloudflare R2.
-2. Catálogo con ficha por torta y galería de pedidos entregados.
+2. Galería de pedidos entregados.
 3. Configurador 3D de tortas (React Three Fiber y Zustand) con precio en vivo y resumen por WhatsApp.
 4. Calendario de entregas, guardar y compartir diseños, y programa de cliente fiel.

@@ -7,11 +7,16 @@ export default function NotFound() {
       <p className="font-script text-[44px] leading-none text-lilac-text">ups…</p>
       <h1 className="font-serif text-[clamp(36px,5vw,56px)] font-medium leading-tight">No encontramos esta página</h1>
       <p className="max-w-md text-[17px] leading-relaxed text-muted">
-        Puede que el enlace haya cambiado. Vuelve al inicio para ver nuestras tortas.
+        Puede que el enlace haya cambiado. Mira nuestras tortas en el catálogo o vuelve al inicio.
       </p>
-      <Link href="/" className={buttonClass("primary", "lg")}>
-        Volver al inicio
-      </Link>
+      <div className="flex flex-wrap justify-center gap-3">
+        <Link href="/tortas" className={buttonClass("primary", "lg")}>
+          Ver el catálogo
+        </Link>
+        <Link href="/" className={buttonClass("outline", "lg")}>
+          Volver al inicio
+        </Link>
+      </div>
     </section>
   );
 }

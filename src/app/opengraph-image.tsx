@@ -2,10 +2,12 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { cacheLife } from "next/cache";
 import { ImageResponse } from "next/og";
+import { defaultShareImage } from "@/lib/seo";
 import { site } from "@/lib/site";
 
-export const alt = "Day’s Cakes & Brunch: tortas personalizadas con domicilio en Barranquilla y Soledad";
-export const size = { width: 1200, height: 630 };
+// Los mismos datos que usan las páginas internas al compartir (src/lib/seo.ts).
+export const alt = defaultShareImage.alt;
+export const size = { width: defaultShareImage.width, height: defaultShareImage.height };
 export const contentType = "image/png";
 
 // Archivo local que no cambia entre peticiones: se lee una vez al cargar el módulo.
