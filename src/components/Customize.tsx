@@ -1,8 +1,10 @@
 import Image from "next/image";
+import Link from "next/link";
+import { DESIGN_PATH } from "@/lib/configurator/design";
 import { customizePhotos, customizeSteps } from "@/lib/content";
 import { external, waMessages, whatsappUrl } from "@/lib/site";
 import { buttonClass } from "@/lib/ui";
-import { ChatIcon } from "./icons";
+import { ArrowIcon, ChatIcon } from "./icons";
 import { SectionHeading } from "./SectionHeading";
 
 export function Customize() {
@@ -36,14 +38,20 @@ export function Customize() {
             ))}
           </ol>
 
-          <a
-            href={whatsappUrl(waMessages.quote)}
-            {...external}
-            className={buttonClass("primary", "lg", "w-full sm:w-auto sm:self-start")}
-          >
-            <ChatIcon className="size-[18px]" />
-            Cotizar mi torta por WhatsApp
-          </a>
+          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+            <Link href={DESIGN_PATH} className={buttonClass("primary", "lg", "w-full sm:w-auto")}>
+              Diséñala en 3D
+              <ArrowIcon className="size-[18px]" />
+            </Link>
+            <a
+              href={whatsappUrl(waMessages.quote)}
+              {...external}
+              className={buttonClass("outline", "lg", "w-full sm:w-auto")}
+            >
+              <ChatIcon className="size-[18px]" />
+              Cotizar por WhatsApp
+            </a>
+          </div>
         </div>
 
         <div className="grid min-w-0 grid-cols-2 gap-3 sm:gap-4 lg:flex-1">

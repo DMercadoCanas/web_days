@@ -6,10 +6,11 @@ import { Suspense } from "react";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { CakeCard, THREE_COLUMN_SIZES } from "@/components/CakeCard";
 import { ContactCta } from "@/components/ContactCta";
-import { ChatIcon } from "@/components/icons";
+import { ArrowIcon, ChatIcon } from "@/components/icons";
 import { JsonLd } from "@/components/JsonLd";
 import { SectionHeading } from "@/components/SectionHeading";
 import { cakeFacts, cakes, getCake, otherCakes } from "@/lib/catalog";
+import { designPath, presetDesign } from "@/lib/configurator/design";
 import { cx } from "@/lib/cx";
 import { breadcrumbJsonLd, pageMetadata, photoShareImage, type Crumb } from "@/lib/seo";
 import { external, hasPublicUrl, site, waMessages, whatsappUrl } from "@/lib/site";
@@ -129,8 +130,12 @@ async function CakeDetail({ params }: { params: Params }) {
                   <ChatIcon className="size-[18px]" />
                   Pedir por WhatsApp
                 </a>
-                <Link href="/tortas" className={buttonClass("outline", "lg", "w-full sm:w-auto")}>
-                  Ver todas las tortas
+                <Link
+                  href={designPath(presetDesign(cake.design))}
+                  className={buttonClass("outline", "lg", "w-full sm:w-auto")}
+                >
+                  Personalízala en 3D
+                  <ArrowIcon className="size-[18px]" />
                 </Link>
               </div>
             </div>

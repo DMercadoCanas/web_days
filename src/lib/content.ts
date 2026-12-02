@@ -13,6 +13,7 @@ import tortaBrilloDorado from "@/assets/img/torta-brillo-dorado.jpg";
 import tortaCorazonArequipe from "@/assets/img/torta-corazon-arequipe.jpg";
 import tortasCorazonMariposas from "@/assets/img/tortas-corazon-mariposas.jpg";
 import trufaChocolate from "@/assets/img/trufa-chocolate.jpg";
+import { DESIGN_PATH } from "./configurator/design";
 import { waMessages } from "./site";
 
 export type Photo = { src: StaticImageData; alt: string };
@@ -21,7 +22,7 @@ export const navLinks = [
   { label: "Tortas", href: "/tortas" },
   { label: "Mini cakes", href: "/#mini" },
   { label: "Postres de mesa", href: "/#mini" },
-  { label: "Personaliza", href: "/#personaliza" },
+  { label: "Diseña tu torta", href: DESIGN_PATH },
   { label: "Contacto", href: "/#contacto" },
 ];
 

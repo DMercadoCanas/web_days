@@ -7,6 +7,7 @@ import brownieCake from "@/assets/img/brownie-cake.jpg";
 import fresasConCrema from "@/assets/img/fresas-con-crema.jpg";
 import tortaCorazonArequipe from "@/assets/img/torta-corazon-arequipe.jpg";
 import trufaChocolate from "@/assets/img/trufa-chocolate.jpg";
+import type { Design } from "./configurator/design";
 import type { Photo } from "./content";
 import { site } from "./site";
 
@@ -24,6 +25,8 @@ export type Cake = {
   photos: [Photo, ...Photo[]];
   /** Cómo se nombra la torta en el mensaje de WhatsApp. */
   orderAs: string;
+  /** Cómo se parece en el configurador 3D (lo que falte queda como en el diseño por defecto). */
+  design: Partial<Design>;
   /** Sale en «Las más pedidas» de la página de inicio. */
   featured: boolean;
 };
@@ -37,6 +40,14 @@ export const cakes: Cake[] = [
     inPhoto: "Margaritas rosadas naturales y topper dorado de cumpleaños.",
     photos: [{ src: brownieCake, alt: "Torta de brownie con margaritas rosadas y topper dorado de cumpleaños" }],
     orderAs: "la Brownie cake",
+    design: {
+      shape: "redonda",
+      flavor: "brownie",
+      frosting: "chocolate",
+      border: "liso",
+      decorations: ["margaritas", "topper"],
+      colors: { margaritas: "rosadas" },
+    },
     featured: true,
   },
   {
@@ -47,6 +58,13 @@ export const cakes: Cake[] = [
     inPhoto: "Corazón vintage rosado con perlas y topper dorado de cumpleaños.",
     photos: [{ src: tortaCorazonArequipe, alt: "Torta corazón rosada con perlas y topper dorado" }],
     orderAs: "la torta de brownie con arequipe (corazón vintage)",
+    design: {
+      shape: "corazon",
+      flavor: "brownie-arequipe",
+      frosting: "rosada",
+      border: "vintage",
+      decorations: ["perlas", "topper"],
+    },
     featured: true,
   },
   {
@@ -57,6 +75,14 @@ export const cakes: Cake[] = [
     inPhoto: "Margaritas fucsia, florecitas blancas y topper dorado de cumpleaños.",
     photos: [{ src: trufaChocolate, alt: "Torta de trufa de chocolate cubierta de margaritas fucsia" }],
     orderAs: "la torta de trufa de chocolate",
+    design: {
+      shape: "redonda",
+      flavor: "trufa",
+      frosting: "chocolate",
+      border: "liso",
+      decorations: ["margaritas", "florecitas", "topper"],
+      colors: { margaritas: "fucsia" },
+    },
     featured: true,
   },
   {
@@ -67,6 +93,14 @@ export const cakes: Cake[] = [
     inPhoto: "Fresas frescas, lazo rojo, caja de regalo y tarjeta con mensaje.",
     photos: [{ src: fresasConCrema, alt: "Torta de fresas con crema y lazo rojo junto a una caja de regalo" }],
     orderAs: "la torta de fresas con crema",
+    design: {
+      shape: "redonda",
+      flavor: "fresas-crema",
+      frosting: "blanca",
+      border: "rosetones",
+      decorations: ["florecitas", "fresas", "lazo"],
+      colors: { lazo: "rojo" },
+    },
     featured: true,
   },
 ];

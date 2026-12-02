@@ -1,8 +1,9 @@
 import type { ReactNode, SVGProps } from "react";
 
-type IconProps = SVGProps<SVGSVGElement>;
+export type IconProps = SVGProps<SVGSVGElement>;
 
-function Svg({ children, strokeWidth = 1.8, ...props }: IconProps & { children: ReactNode }) {
+/** Marco común de los íconos: 24×24, trazo redondeado y oculto para lectores de pantalla. */
+export function Svg({ children, strokeWidth = 1.8, ...props }: IconProps & { children: ReactNode }) {
   return (
     <svg
       viewBox="0 0 24 24"

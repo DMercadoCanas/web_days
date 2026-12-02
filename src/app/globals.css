@@ -34,6 +34,18 @@
   --shadow-card: 0 1px 2px rgb(46 39 51 / 0.06);
   --shadow-float: 0 12px 32px rgb(46 39 51 / 0.16);
   --shadow-sticker: 0 8px 24px rgb(46 39 51 / 0.12);
+
+  /* Saltito al aparecer (las marcas de lo elegido en el configurador) */
+  --animate-pop: pop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  @keyframes pop {
+    from {
+      transform: scale(0);
+    }
+    to {
+      transform: scale(1);
+    }
+  }
 }
 
 /* Las variables las crea next/font en <html> */
@@ -47,6 +59,19 @@
 @utility page-wrap {
   width: min(var(--container-site), 100% - 2 * var(--spacing-gutter));
   margin-inline: auto;
+}
+
+/* Fondo del visor 3D: luz suave al centro y puntitos lila */
+@utility cake-stage {
+  background:
+    radial-gradient(60% 55% at 50% 45%, rgb(255 255 255 / 0.95), rgb(255 255 255 / 0) 72%),
+    radial-gradient(circle at 1px 1px, rgb(183 154 217 / 0.3) 1px, transparent 0) 0 0 / 18px 18px,
+    linear-gradient(180deg, var(--color-lavender), #f8f3fc);
+}
+
+/* En el configurador, la barra del pedido reemplaza al botón flotante de WhatsApp (ver Configurator). */
+html[data-configurator] [data-wa-fab] {
+  display: none;
 }
 
 @layer base {

@@ -1,4 +1,6 @@
 import Image from "next/image";
+import Link from "next/link";
+import { DESIGN_PATH } from "@/lib/configurator/design";
 import { heroPhotos } from "@/lib/content";
 import { buttonClass } from "@/lib/ui";
 import { ArrowIcon, ChatIcon, TruckIcon } from "./icons";
@@ -21,10 +23,10 @@ export function Hero() {
             corazones vintage, flores naturales y detalles dorados.
           </p>
           <div className="flex flex-wrap gap-3">
-            <a href="#personaliza" className={buttonClass("primary", "lg", "w-full sm:w-auto")}>
-              Personaliza tu torta
+            <Link href={DESIGN_PATH} className={buttonClass("primary", "lg", "w-full sm:w-auto")}>
+              Diseña tu torta en 3D
               <ArrowIcon className="size-[18px]" />
-            </a>
+            </Link>
             <a href="#tortas" className={buttonClass("outline", "lg", "w-full sm:w-auto")}>
               Ver las más pedidas
             </a>
