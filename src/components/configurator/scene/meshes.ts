@@ -9,6 +9,7 @@ import {
   CylinderGeometry,
   Float32BufferAttribute,
   LatheGeometry,
+  Matrix4,
   OctahedronGeometry,
   Shape,
   ShapeGeometry,
@@ -18,7 +19,7 @@ import {
   Vector2,
   Vector3,
 } from "three";
-import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
+import { mergeGeometries, mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 import type { Outline } from "./geometry";
 
 /** Recalcula normales suaves, uniendo los vértices repetidos de las costuras. */
@@ -176,13 +177,39 @@ export function createSphereGeometry(): BufferGeometry {
 }
 
 /** Pétalo (o hoja): nace en el origen, mide 1 hacia +x y se curva hacia arriba. */
-export function createPetalGeometry(): BufferGeometry {
+function createPetalGeometry(): BufferGeometry {
   const geometry = deform(new SphereGeometry(1, 14, 8), (v) => {
     const along = (v.x + 1) / 2;
     const width = 0.3 * (0.3 + 0.7 * Math.sqrt(along));
     v.set(along, v.y * 0.055 + 0.16 * along * along, v.z * width);
   });
   return smoothNormals(geometry);
+}
+
+/** Copias de una pieza, cada una con su matriz, unidas en una sola geometría (se dibuja de una vez). */
+function repeat(piece: BufferGeometry, matrices: Matrix4[]): BufferGeometry {
+  const copies = matrices.map((matrix) => piece.clone().applyMatrix4(matrix));
+  const merged = mergeGeometries(copies);
+  copies.forEach((copy) => copy.dispose());
+  piece.dispose();
+  return merged;
+}
+
+/** Los pétalos de una margarita, en rueda alrededor del origen. */
+export function createDaisyGeometry(petals: number): BufferGeometry {
+  return repeat(
+    createPetalGeometry(),
+    Array.from({ length: petals }, (_, k) => new Matrix4().makeRotationY((k / petals) * Math.PI * 2)),
+  );
+}
+
+/** Las cinco hojitas verdes de la fresa, abiertas en su base (la fresa mide 1 de alto). */
+export function createBerryLeavesGeometry(): BufferGeometry {
+  const leaf = new Matrix4().makeRotationZ(-0.1).multiply(new Matrix4().makeScale(0.42, 0.42, 0.55));
+  return repeat(
+    createPetalGeometry(),
+    Array.from({ length: 5 }, (_, k) => new Matrix4().makeRotationY((k / 5) * Math.PI * 2 + 0.4).multiply(leaf)),
+  );
 }
 
 /** Centro de la margarita: una cúpula achatada. */

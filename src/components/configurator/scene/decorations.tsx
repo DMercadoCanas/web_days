@@ -1,6 +1,7 @@
 /**
  * Decoraciones de la torta. Cada una aparece con un saltito y se encoge al quitarla, en su sitio.
  * Dónde va cada cosa se decide en geometry.ts (planTop) y layout.ts; aquí solo se dibuja.
+ * Las piezas de encima (flores, fresas, topper y vela) se pueden arrastrar: ver arrange.tsx.
  */
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, type RefObject } from "react";
@@ -9,6 +10,7 @@ import {
   DoubleSide,
   Euler,
   Matrix4,
+  MeshStandardMaterial,
   Quaternion,
   Vector3,
   type Group,
@@ -17,6 +19,7 @@ import {
   type Vector2,
 } from "three";
 import { usePrefersReducedMotion } from "../useReducedMotion";
+import { MovablePiece } from "./arrange";
 import { contains, edgeToward, offsetPoints, random, sampleEdge, TOPPER, type Outline, type TopItem } from "./geometry";
 import { UP, type Pearl } from "./layout";
 import { createBandGeometry, createCapGeometry } from "./meshes";
@@ -31,63 +34,62 @@ const isEmptyList = (list: readonly unknown[]) => list.length === 0;
 const isNull = (value: unknown) => value === null;
 const groupDelay = (index: number, count: number) => (count > 1 ? index / (count - 1) : 0);
 
-/** Matriz de algo puesto sobre la torta: girado, un poco inclinado y con su tamaño. */
-function itemMatrix(item: TopItem, y: number, size: number): Matrix4 {
+/** Giro e inclinación de una pieza puesta sobre la torta. */
+function itemQuaternion(item: TopItem): Quaternion {
   const axis = new Vector3(Math.cos(item.tiltDirection), 0, Math.sin(item.tiltDirection));
-  const rotation = new Quaternion()
-    .setFromAxisAngle(axis, item.tilt)
-    .multiply(new Quaternion().setFromAxisAngle(UP, item.spin));
-  const scale = size * item.scale;
-  return new Matrix4().compose(new Vector3(item.x, y + item.lift, item.z), rotation, new Vector3(scale, scale, scale));
+  return new Quaternion().setFromAxisAngle(axis, item.tilt).multiply(new Quaternion().setFromAxisAngle(UP, item.spin));
 }
 
 // ---------------------------------------------------------------------------------------------
 // Flores
 // ---------------------------------------------------------------------------------------------
 
-const FLOWER_CENTER = new Matrix4().compose(new Vector3(0, 0.07, 0), new Quaternion(), new Vector3(0.28, 0.28, 0.28));
+const FLOWER_CENTER = new MeshStandardMaterial({ color: "#f2c14e", roughness: 0.65 });
 
 type DaisiesProps = {
+  id: "margaritas" | "florecitas";
   items: TopItem[];
   top: number;
   show: boolean;
   color: string;
   /** Largo del pétalo. */
   size: number;
-  petals: number;
 };
 
 /** Margaritas (y las florecitas, que son margaritas pequeñas y blancas). */
-export function Daisies({ items, top, show, color, size, petals }: DaisiesProps) {
+export function Daisies({ id, items, top, show, color, size }: DaisiesProps) {
   const { present, progress } = usePresence(show);
   const kept = useKept(items, isEmptyList);
-
-  const placements = useMemo(() => {
-    const petalPlacements: Placement[] = [];
-    const centerPlacements: Placement[] = [];
-    kept.forEach((item, index) => {
-      const delay = groupDelay(index, kept.length);
-      const flower = itemMatrix(item, top + 0.012, size);
-      for (let k = 0; k < petals; k++) {
-        const petal = new Matrix4().makeRotationY((k / petals) * Math.PI * 2);
-        petalPlacements.push({ matrix: flower.clone().multiply(petal), delay });
-      }
-      centerPlacements.push({ matrix: flower.clone().multiply(FLOWER_CENTER), delay });
-    });
-    return { petals: petalPlacements, centers: centerPlacements };
-  }, [kept, top, size, petals]);
+  const petals = useMemo(() => new MeshStandardMaterial({ color, roughness: 0.55 }), [color]);
+  useEffect(() => () => petals.dispose(), [petals]);
 
   if (!present) return null;
-  return (
-    <>
-      <Instances geometry={PIECES.petal} placements={placements.petals} progress={progress}>
-        <meshStandardMaterial color={color} roughness={0.55} />
-      </Instances>
-      <Instances geometry={PIECES.flowerCenter} placements={placements.centers} progress={progress}>
-        <meshStandardMaterial color="#f2c14e" roughness={0.65} />
-      </Instances>
-    </>
-  );
+  const wheel = id === "margaritas" ? PIECES.daisy : PIECES.sprig;
+  return kept.map((item, index) => (
+    <MovablePiece
+      key={index}
+      id={id}
+      index={index}
+      item={item}
+      top={top}
+      progress={progress}
+      delay={groupDelay(index, kept.length)}
+      hit={{ radius: Math.max(0.065, size * 1.2), height: 0.06 }}
+      size={size * 1.3}
+    >
+      <group position-y={0.012 + item.lift} quaternion={itemQuaternion(item)} scale={size * item.scale}>
+        <mesh geometry={wheel} material={petals} castShadow receiveShadow />
+        <mesh
+          geometry={PIECES.flowerCenter}
+          material={FLOWER_CENTER}
+          position-y={0.07}
+          scale={0.28}
+          castShadow
+          receiveShadow
+        />
+      </group>
+    </MovablePiece>
+  ));
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -96,40 +98,42 @@ export function Daisies({ items, top, show, color, size, petals }: DaisiesProps)
 
 /** Alto de una fresa. */
 const BERRY_SIZE = 0.13;
-const BERRY_LEAF = new Matrix4().makeRotationZ(-0.1).multiply(new Matrix4().makeScale(0.42, 0.42, 0.55));
+const BERRY_LEAVES = new MeshStandardMaterial({ color: "#4c9a3c", roughness: 0.6 });
 
 export function Berries({ items, top, show }: { items: TopItem[]; top: number; show: boolean }) {
   const { present, progress } = usePresence(show);
   const kept = useKept(items, isEmptyList);
-  const texture = useMemo(() => (present ? createBerryTexture() : null), [present]);
-  useEffect(() => () => texture?.dispose(), [texture]);
-
-  const placements = useMemo(() => {
-    const berries: Placement[] = [];
-    const leaves: Placement[] = [];
-    kept.forEach((item, index) => {
-      const delay = groupDelay(index, kept.length);
-      const berry = itemMatrix(item, top - 0.004, BERRY_SIZE);
-      berries.push({ matrix: berry, delay });
-      for (let k = 0; k < 5; k++) {
-        const around = new Matrix4().makeRotationY((k / 5) * Math.PI * 2 + 0.4);
-        leaves.push({ matrix: berry.clone().multiply(around).multiply(BERRY_LEAF), delay });
-      }
-    });
-    return { berries, leaves };
-  }, [kept, top]);
-
-  if (!present) return null;
-  return (
-    <>
-      <Instances geometry={PIECES.berry} placements={placements.berries} progress={progress}>
-        <meshStandardMaterial map={texture} roughness={0.3} />
-      </Instances>
-      <Instances geometry={PIECES.petal} placements={placements.leaves} progress={progress}>
-        <meshStandardMaterial color="#4c9a3c" roughness={0.6} />
-      </Instances>
-    </>
+  const berry = useMemo(
+    () => (present ? new MeshStandardMaterial({ map: createBerryTexture(), roughness: 0.3 }) : null),
+    [present],
   );
+  useEffect(
+    () => () => {
+      berry?.map?.dispose();
+      berry?.dispose();
+    },
+    [berry],
+  );
+
+  if (!present || !berry) return null;
+  return kept.map((item, index) => (
+    <MovablePiece
+      key={index}
+      id="fresas"
+      index={index}
+      item={item}
+      top={top}
+      progress={progress}
+      delay={groupDelay(index, kept.length)}
+      hit={{ radius: 0.075, height: 0.15 }}
+      size={0.09}
+    >
+      <group position-y={item.lift - 0.004} quaternion={itemQuaternion(item)} scale={BERRY_SIZE * item.scale}>
+        <mesh geometry={PIECES.berry} material={berry} castShadow receiveShadow />
+        <mesh geometry={PIECES.berryLeaves} material={BERRY_LEAVES} castShadow receiveShadow />
+      </group>
+    </MovablePiece>
+  ));
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -389,12 +393,12 @@ const TOPPER_LAYERS = [
   [-0.007, GOLD],
 ] as const;
 
-type SpotProps = { spot: { x: number; z: number } | null; top: number; scale: number; show: boolean };
+type PieceProps = { item: TopItem | null; top: number; scale: number; show: boolean };
 
 /** Topper dorado «Happy Birthday», clavado atrás. */
-export function Topper({ spot, top, scale, show }: SpotProps) {
+export function Topper({ item, top, scale, show }: PieceProps) {
   const { present, progress } = usePresence(show, 0.7);
-  const kept = useKept(spot, isNull);
+  const kept = useKept(item, isNull);
   const texture = useMemo(() => (present ? createTextTexture(512, 256) : null), [present]);
   useEffect(() => () => texture?.dispose(), [texture]);
   useEffect(() => {
@@ -408,15 +412,21 @@ export function Topper({ spot, top, scale, show }: SpotProps) {
     };
   }, [texture]);
 
-  const group = useRef<Group>(null);
-  useFrame(() => group.current?.scale.setScalar(popScale(progress.current, 0) * scale));
-
   if (!present || !kept) return null;
   const { width, height, lift, stickX } = TOPPER;
   const stick = lift + height * 0.35 + 0.04;
   return (
-    <group position={[kept.x, top, kept.z]}>
-      <group ref={group}>
+    <MovablePiece
+      id="topper"
+      index={0}
+      item={kept}
+      top={top}
+      progress={progress}
+      delay={0}
+      hit={{ width: width * scale, height: (lift + height) * scale, depth: 0.08 }}
+      size={0.22 * scale}
+    >
+      <group scale={scale}>
         {TOPPER_LAYERS.map(([z, color]) => (
           <mesh key={z} position={[0, lift + height / 2, z]} castShadow>
             <planeGeometry args={[width, height]} />
@@ -442,25 +452,23 @@ export function Topper({ spot, top, scale, show }: SpotProps) {
           </mesh>
         ))}
       </group>
-    </group>
+    </MovablePiece>
   );
 }
 
 const CANDLE_HEIGHT = 0.3;
 
 /** Vela dorada alta, con la llama titilando. */
-export function Candle({ spot, top, scale, show }: SpotProps) {
+export function Candle({ item, top, scale, show }: PieceProps) {
   const { present, progress } = usePresence(show, 0.6);
-  const kept = useKept(spot, isNull);
+  const kept = useKept(item, isNull);
   const reduced = usePrefersReducedMotion();
   const glowTexture = useMemo(() => (present ? createGlowTexture() : null), [present]);
   useEffect(() => () => glowTexture?.dispose(), [glowTexture]);
 
-  const group = useRef<Group>(null);
   const flame = useRef<Mesh>(null);
   const glow = useRef<SpriteMaterial>(null);
   useFrame(({ clock }) => {
-    group.current?.scale.setScalar(popScale(progress.current, 0) * scale);
     const t = clock.elapsedTime;
     const flicker = reduced ? 0 : 0.12 * Math.sin(t * 17) + 0.06 * Math.sin(t * 29 + 1);
     if (flame.current) {
@@ -472,8 +480,17 @@ export function Candle({ spot, top, scale, show }: SpotProps) {
 
   if (!present || !kept) return null;
   return (
-    <group position={[kept.x, top, kept.z]}>
-      <group ref={group}>
+    <MovablePiece
+      id="vela"
+      index={0}
+      item={kept}
+      top={top}
+      progress={progress}
+      delay={0}
+      hit={{ radius: 0.05 * scale, height: (CANDLE_HEIGHT + 0.07) * scale }}
+      size={0.08 * scale}
+    >
+      <group scale={scale}>
         <mesh geometry={PIECES.candle} scale={[0.13, CANDLE_HEIGHT, 0.13]} castShadow>
           <meshStandardMaterial color={GOLD} metalness={1} roughness={0.3} />
         </mesh>
@@ -494,7 +511,7 @@ export function Candle({ spot, top, scale, show }: SpotProps) {
           />
         </sprite>
       </group>
-    </group>
+    </MovablePiece>
   );
 }
 

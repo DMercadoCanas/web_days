@@ -5,10 +5,11 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, type RefObject } from "react";
 import { Color, type Group } from "three";
 import { decorationColor, type Design } from "@/lib/configurator/design";
-import { frostings, getOption, sizes, type DecorationId } from "@/lib/configurator/options";
+import { frostings, getOption, isMovable, sizes, type DecorationId, type MovableId } from "@/lib/configurator/options";
 import { usePrefersReducedMotion } from "../useReducedMotion";
+import { Arranger, pieceKey, type ArrangePiece } from "./arrange";
 import { Berries, Butterflies, Candle, Daisies, Glitter, Message, Pearls, Ribbon, Topper } from "./decorations";
-import { makeOutline, outlineExtent, pieceScale, planTop } from "./geometry";
+import { edgeGap, footprint, isHeavy, makeOutline, outlineExtent, pieceScale, planTop } from "./geometry";
 import {
   BEVEL,
   BOARD_HEIGHT,
@@ -37,31 +38,39 @@ export function Cake({ design }: { design: Design }) {
   const { shape, border } = design;
   const { radius, height } = size;
   const message = design.message.trim();
-  const hasBorder = border !== "liso";
   const hasMessage = message !== "";
-  const hasTopper = has("topper");
-  const hasCandle = has("vela");
-  const hasFlowers = has("margaritas");
-  const hasBerries = has("fresas");
-  const hasSprigs = has("florecitas");
   const hasRibbon = has("lazo");
 
   const outline = useMemo(() => makeOutline(shape, radius), [shape, radius]);
   const extent = useMemo(() => outlineExtent(outline), [outline]);
+
+  // Las piezas sueltas de encima: van donde las dejó el cliente o se acomodan solas.
+  const movable = useMemo(() => design.decorations.filter(isMovable), [design.decorations]);
+  const placed = useMemo(() => {
+    const result: Partial<Record<MovableId, { x: number; z: number }[]>> = {};
+    for (const id of movable) {
+      const spots = design.spots[id];
+      if (spots && spots.length > 0) result[id] = spots.map(([x, z]) => ({ x: x * radius, z: z * radius }));
+    }
+    return result;
+  }, [design.spots, movable, radius]);
   const plan = useMemo(
+    () => planTop(outline, { shape, radius, border, hasMessage, decorations: movable, placed }),
+    [outline, shape, radius, border, hasMessage, movable, placed],
+  );
+  const pieces = useMemo<ArrangePiece[]>(
     () =>
-      planTop(outline, {
-        shape,
-        radius,
-        hasBorder,
-        hasMessage,
-        hasTopper,
-        hasCandle,
-        flowers: hasFlowers,
-        berries: hasBerries,
-        sprigs: hasSprigs,
-      }),
-    [outline, shape, radius, hasBorder, hasMessage, hasTopper, hasCandle, hasFlowers, hasBerries, hasSprigs],
+      movable.flatMap((id) =>
+        plan.pieces[id].map((item, index) => ({
+          key: pieceKey(id, index),
+          id,
+          x: item.x,
+          z: item.z,
+          circles: footprint(id, item.scale, radius),
+          rank: isHeavy(id) ? 3 : 1,
+        })),
+      ),
+    [movable, plan, radius],
   );
   const piping = useMemo(() => pipingRows(outline, height), [outline, height]);
   const pearls = useMemo(() => pearlPoints(outline, height, border, piping), [outline, height, border, piping]);
@@ -119,9 +128,20 @@ export function Cake({ design }: { design: Design }) {
 
         <Glitter outline={outline} height={height} inset={glitterInset(border)} show={has("brillo")} />
         <Message spot={plan.message} text={message} top={top} color={textColor} />
-        <Daisies items={plan.flowers} top={top} show={hasFlowers} color={colorOf("margaritas")} size={0.085} petals={12} />
-        <Daisies items={plan.sprigs} top={top} show={hasSprigs} color="#fffdf8" size={0.04} petals={10} />
-        <Berries items={plan.berries} top={top} show={hasBerries} />
+        <Arranger cake={cake} outline={outline} radius={radius} top={top} gap={edgeGap(border)} pieces={pieces}>
+          <Daisies
+            id="margaritas"
+            items={plan.pieces.margaritas}
+            top={top}
+            show={has("margaritas")}
+            color={colorOf("margaritas")}
+            size={0.085}
+          />
+          <Daisies id="florecitas" items={plan.pieces.florecitas} top={top} show={has("florecitas")} color="#fffdf8" size={0.04} />
+          <Berries items={plan.pieces.fresas} top={top} show={has("fresas")} />
+          <Topper item={plan.pieces.topper[0] ?? null} top={top} scale={scale} show={has("topper")} />
+          <Candle item={plan.pieces.vela[0] ?? null} top={top} scale={scale} show={has("vela")} />
+        </Arranger>
         <Pearls pearls={pearls} show={has("perlas")} />
         <Butterflies
           outline={outline}
@@ -132,8 +152,6 @@ export function Cake({ design }: { design: Design }) {
           metallic={decorationColor(design, "mariposas")?.id === "doradas"}
         />
         <Ribbon outline={outline} show={hasRibbon} color={colorOf("lazo")} />
-        <Topper spot={plan.topper} top={top} scale={scale} show={hasTopper} />
-        <Candle spot={plan.candle} top={top} scale={scale} show={hasCandle} />
       </group>
     </group>
   );

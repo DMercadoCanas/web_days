@@ -6,8 +6,11 @@
  */
 import dynamic from "next/dynamic";
 import { Component, useState, type ReactNode } from "react";
+import { hasCustomSpots } from "@/lib/configurator/design";
+import { isMovable } from "@/lib/configurator/options";
+import { useDesignStore } from "@/lib/configurator/store";
 import { cx } from "@/lib/cx";
-import { RotateIcon } from "./icons";
+import { MoveIcon, RotateIcon } from "./icons";
 
 const CakeScene = dynamic(() => import("./scene/CakeScene"), {
   ssr: false,
@@ -16,6 +19,9 @@ const CakeScene = dynamic(() => import("./scene/CakeScene"), {
 
 export function CakeViewer() {
   const [turned, setTurned] = useState(false);
+  // En «Decoración», el aviso enseña a mover las piezas hasta que el cliente mueve alguna.
+  const arranging = useDesignStore((state) => state.arranging && state.design.decorations.some(isMovable));
+  const arranged = useDesignStore((state) => hasCustomSpots(state.design));
 
   return (
     <div className="relative size-full" onPointerDown={() => setTurned(true)}>
@@ -29,18 +35,30 @@ export function CakeViewer() {
         <CakeScene />
       </SceneErrorBoundary>
 
-      {/* Mientras se escribe el mensaje, la torta se encoge (Configurator) y el aviso la taparía. */}
-      <p
-        aria-hidden="true"
-        className={cx(
-          "pointer-events-none absolute inset-x-0 bottom-3 mx-auto flex w-fit items-center gap-1.5 rounded-full bg-white/85 px-3 py-1.5 text-xs font-medium text-accent-dark shadow-sticker transition-opacity duration-500 max-lg:group-has-[#mensaje:focus]/disena:opacity-0 lg:bottom-5",
-          turned && "opacity-0",
-        )}
-      >
+      <StageHint visible={!turned && !arranging}>
         <RotateIcon className="size-4" />
         Arrastra para girarla
-      </p>
+      </StageHint>
+      <StageHint visible={arranging && !arranged}>
+        <MoveIcon className="size-4" />
+        Arrastra las piezas a donde quieras
+      </StageHint>
     </div>
+  );
+}
+
+/** Aviso sobre la torta. Mientras se escribe el mensaje, la torta se encoge (Configurator) y el aviso la taparía. */
+function StageHint({ visible, children }: { visible: boolean; children: ReactNode }) {
+  return (
+    <p
+      aria-hidden="true"
+      className={cx(
+        "pointer-events-none absolute inset-x-0 bottom-3 mx-auto flex w-fit items-center gap-1.5 rounded-full bg-white/85 px-3 py-1.5 text-xs font-medium text-accent-dark shadow-sticker transition-opacity duration-500 max-lg:group-has-[#mensaje:focus]/disena:opacity-0 lg:bottom-5",
+        !visible && "opacity-0",
+      )}
+    >
+      {children}
+    </p>
   );
 }
 

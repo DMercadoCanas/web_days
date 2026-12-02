@@ -6,11 +6,18 @@
  */
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useLayoutEffect, useRef } from "react";
-import { NeutralToneMapping, PMREMGenerator, Vector3, type DirectionalLight, type PerspectiveCamera } from "three";
+import {
+  NeutralToneMapping,
+  PMREMGenerator,
+  Spherical,
+  Vector3,
+  type DirectionalLight,
+  type PerspectiveCamera,
+} from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { describeDesign } from "@/lib/configurator/design";
-import { getOption, sizes } from "@/lib/configurator/options";
+import { getOption, isMovable, sizes } from "@/lib/configurator/options";
 import { useDesignStore } from "@/lib/configurator/store";
 import { usePrefersReducedMotion } from "../useReducedMotion";
 import { Cake } from "./Cake";
@@ -20,6 +27,8 @@ const CAMERA = { fov: 30, near: 0.1, far: 40, position: [0, 3, 5] as [number, nu
 
 export default function CakeScene() {
   const design = useDesignStore((state) => state.design);
+  // En «Decoración», con algo que acomodar, la cámara se queda quieta y mira más desde arriba.
+  const arranging = useDesignStore((state) => state.arranging && state.design.decorations.some(isMovable));
   const label = `Vista 3D de tu torta. ${describeDesign(design)
     .map(({ term, text }) => `${term}: ${text}`)
     .join(". ")}.`;
@@ -37,7 +46,7 @@ export default function CakeScene() {
       <Environment />
       <Lights />
       <Ground />
-      <CameraRig radius={getOption(sizes, design.size).radius} />
+      <CameraRig radius={getOption(sizes, design.size).radius} arranging={arranging} />
       <Cake design={design} />
       <PauseOffscreen />
     </Canvas>
@@ -105,21 +114,31 @@ function Ground() {
 }
 
 const offset = new Vector3();
+const spherical = new Spherical();
+
+/** Ángulos de la cámara (ver three.js Spherical): desde arriba (phi) y alrededor (theta, 0 es el frente). */
+type View = { phi: number; theta: number | null };
+const VIEW = { phi: 1.08, theta: 0.5 };
+/** Para acomodar las piezas: más desde arriba y casi de frente. */
+const ARRANGE_VIEW = { phi: 0.8, theta: 0.15 };
 
 /**
- * Cámara: gira sola despacio (salvo con «reducir movimiento»), se arrastra para girar y se
- * acerca o aleja según el tamaño, para que la torta grande se vea más grande pero siempre entre.
+ * Cámara: gira sola despacio (salvo con «reducir movimiento» o mientras se acomodan las piezas),
+ * se arrastra para girar y se acerca o aleja según el tamaño, para que la torta grande se vea más
+ * grande pero siempre entre.
  */
-function CameraRig({ radius }: { radius: number }) {
+function CameraRig({ radius, arranging }: { radius: number; arranging: boolean }) {
   const get = useThree((state) => state.get);
   const reduced = usePrefersReducedMotion();
   const controls = useRef<OrbitControls | null>(null);
-  const spin = useRef(!reduced);
+  const spin = useRef(!reduced && !arranging);
   const framed = useRef(false);
+  /** Adónde va la cámara sola al abrir o cerrar «Decoración». Si el cliente la gira, se queda donde la deje. */
+  const aim = useRef<View | null>(null);
 
   useEffect(() => {
     const { camera, gl } = get();
-    camera.position.setFromSphericalCoords(5, 1.08, 0.5);
+    camera.position.setFromSphericalCoords(5, VIEW.phi, VIEW.theta);
     const orbit = new OrbitControls(camera, gl.domElement);
     orbit.target.set(0, 0.4, 0);
     orbit.enableZoom = false;
@@ -138,6 +157,7 @@ function CameraRig({ radius }: { radius: number }) {
     const onStart = () => {
       window.clearTimeout(resume);
       orbit.autoRotate = false;
+      aim.current = null;
     };
     const onEnd = () => {
       resume = window.setTimeout(() => {
@@ -157,9 +177,13 @@ function CameraRig({ radius }: { radius: number }) {
   }, [get]);
 
   useEffect(() => {
-    spin.current = !reduced;
-    if (controls.current) controls.current.autoRotate = !reduced;
-  }, [reduced]);
+    spin.current = !reduced && !arranging;
+    if (controls.current) controls.current.autoRotate = spin.current;
+  }, [reduced, arranging]);
+
+  useEffect(() => {
+    aim.current = arranging ? ARRANGE_VIEW : { phi: VIEW.phi, theta: null };
+  }, [arranging]);
 
   useFrame((state, delta) => {
     const orbit = controls.current;
@@ -167,14 +191,29 @@ function CameraRig({ radius }: { radius: number }) {
     const camera = state.camera as PerspectiveCamera;
     const aspect = state.size.width / Math.max(1, state.size.height);
     const halfFov = Math.atan(Math.tan(((camera.fov / 2) * Math.PI) / 180) * Math.min(1, aspect));
-    const distance = (0.95 + 0.55 * radius) / Math.sin(halfFov);
-    const targetY = 0.22 + 0.2 * radius;
+    // Al acomodar las piezas se acerca un poco, para que se vean más grandes y se agarren mejor.
+    const distance = ((0.95 + 0.55 * radius) / Math.sin(halfFov)) * (arranging ? 0.92 : 1);
+    const targetY = arranging ? 0.2 + 0.2 * radius : 0.22 + 0.2 * radius;
 
     const k = framed.current && !reduced ? 1 - Math.exp(-delta * 4) : 1;
     framed.current = true;
     orbit.target.y += (targetY - orbit.target.y) * k;
     offset.copy(camera.position).sub(orbit.target);
     offset.setLength(offset.length() + (distance - offset.length()) * k);
+
+    // Vuela suave hacia la vista pedida, por el camino más corto.
+    const view = aim.current;
+    if (view) {
+      spherical.setFromVector3(offset);
+      const turn = reduced ? 1 : 1 - Math.exp(-delta * 3);
+      const phi = view.phi - spherical.phi;
+      const theta = view.theta === null ? 0 : Math.atan2(Math.sin(view.theta - spherical.theta), Math.cos(view.theta - spherical.theta));
+      spherical.phi += phi * turn;
+      spherical.theta += theta * turn;
+      offset.setFromSpherical(spherical);
+      if (Math.abs(phi) < 0.002 && Math.abs(theta) < 0.002) aim.current = null;
+    }
+
     camera.position.copy(orbit.target).add(offset);
     orbit.update(delta);
   });

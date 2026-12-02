@@ -101,6 +101,17 @@ export type BorderId = (typeof borders)[number]["id"];
 export type DecorationId = (typeof decorations)[number]["id"];
 export type Decoration = (typeof decorations)[number];
 
+/**
+ * Decoraciones que van encima de la torta en piezas sueltas: en el paso «Decoración» se arrastran
+ * para acomodarlas, y su lugar viaja en el enlace del diseño.
+ */
+export const movableDecorations = ["margaritas", "florecitas", "fresas", "topper", "vela"] as const satisfies readonly DecorationId[];
+export type MovableId = (typeof movableDecorations)[number];
+
+export function isMovable(id: DecorationId): id is MovableId {
+  return (movableDecorations as readonly DecorationId[]).includes(id);
+}
+
 export const MESSAGE_MAX_LENGTH = 24;
 
 /** Ideas que se pueden tocar para llenar el mensaje. */

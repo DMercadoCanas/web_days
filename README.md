@@ -75,6 +75,12 @@ El diseño completo va en el enlace (`/disena-tu-torta#forma=corazon&tamano=pequ
 compartir sin perderlo, y el mensaje de WhatsApp lo incluye para que el negocio vea la torta en 3D. No guarda
 nada en un servidor.
 
+La torta empieza redonda, blanca, sin borde ni decoración. En el paso **Decoración**, las flores, las fresas, el
+topper y la vela se arrastran sobre la torta 3D (con el mouse o el dedo) y las vecinas se corren para hacerles
+lugar. Dónde quedó cada pieza también viaja en el enlace (`pos=`); «Acomodar automáticamente» lo olvida y las
+piezas vuelven a acomodarse solas. El arrastre está en `src/components/configurator/scene/arrange.tsx`, y el
+reparto automático y el empuje entre piezas, en `scene/geometry.ts`.
+
 ### Agregar una torta
 
 1. Guarda la foto en `src/assets/img/` e impórtala al inicio de `src/lib/catalog.ts`.

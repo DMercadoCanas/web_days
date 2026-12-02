@@ -12,9 +12,12 @@ export const PIECES = {
   shell: meshes.createShellGeometry(),
   rosette: meshes.createRosetteGeometry(),
   sphere: meshes.createSphereGeometry(),
-  petal: meshes.createPetalGeometry(),
+  /** Margarita de 12 pétalos y florecita de 10. */
+  daisy: meshes.createDaisyGeometry(12),
+  sprig: meshes.createDaisyGeometry(10),
   flowerCenter: meshes.createFlowerCenterGeometry(),
   berry: meshes.createBerryGeometry(),
+  berryLeaves: meshes.createBerryLeavesGeometry(),
   flake: meshes.createFlakeGeometry(),
   wing: meshes.createWingGeometry(),
   butterflyBody: meshes.createButterflyBodyGeometry(),

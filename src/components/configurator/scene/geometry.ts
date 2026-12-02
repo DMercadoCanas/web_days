@@ -6,7 +6,7 @@
  * Coordenadas en planta: x hacia la derecha, z hacia la cámara (el frente de la torta).
  */
 import { Vector2 } from "three";
-import type { ShapeId } from "@/lib/configurator/options";
+import { movableDecorations, type BorderId, type MovableId, type ShapeId } from "@/lib/configurator/options";
 
 export type Outline = {
   /** Contorno cerrado, en sentido antihorario visto desde arriba, con puntos equiespaciados. */
@@ -250,96 +250,149 @@ export type TopItem = {
 };
 
 export type TopPlan = {
-  flowers: TopItem[];
-  berries: TopItem[];
-  sprigs: TopItem[];
-  topper: { x: number; z: number } | null;
-  candle: { x: number; z: number } | null;
+  /** Piezas sueltas de cada decoración que se mueve; el topper y la vela tienen una o ninguna. */
+  pieces: Record<MovableId, TopItem[]>;
   message: { x: number; z: number; width: number } | null;
 };
 
 type TopRequest = {
   shape: ShapeId;
   radius: number;
-  hasBorder: boolean;
+  border: BorderId;
   hasMessage: boolean;
-  hasTopper: boolean;
-  hasCandle: boolean;
-  flowers: boolean;
-  berries: boolean;
-  sprigs: boolean;
+  /** Decoraciones sueltas que lleva la torta. */
+  decorations: readonly MovableId[];
+  /** Dónde dejó el cliente las piezas de cada decoración, en unidades de la escena. */
+  placed: Partial<Record<MovableId, readonly { x: number; z: number }[]>>;
 };
 
+/** Piezas que no se dejan empujar por las demás al acomodar. */
+export const isHeavy = (id: MovableId) => id === "topper" || id === "vela";
+
 export function planTop(outline: Outline, request: TopRequest): TopPlan {
-  const { radius: r, shape } = request;
+  const { radius: r, shape, border, placed } = request;
   const heart = shape === "corazon";
+  const has = (id: MovableId) => request.decorations.includes(id);
+  const pieces = Object.fromEntries(movableDecorations.map((id) => [id, [] as TopItem[]])) as TopPlan["pieces"];
 
   const message = request.hasMessage
     ? { x: 0, z: (heart ? 0.06 : 0.2) * r, width: (heart ? 1.12 : 1.3) * r }
     : null;
-  const topper = request.hasTopper ? { x: 0, z: (heart ? -0.34 : -0.42) * r } : null;
-  const candle = request.hasCandle
-    ? topper
-      ? { x: (heart ? 0.5 : 0.46) * r, z: (heart ? -0.3 : -0.2) * r }
-      : { x: 0, z: (heart ? -0.22 : -0.12) * r }
-    : null;
 
-  const margin = request.hasBorder ? 0.16 : 0.11;
+  // 1. Lo que acomodó el cliente va donde lo dejó: solo se corre si ya no cabe (otra forma o tamaño).
+  const bodies: (Body & { id: MovableId; index: number })[] = [];
+  for (const id of movableDecorations) {
+    const spots = has(id) ? placed[id] : undefined;
+    if (!spots) continue;
+    (isHeavy(id) ? spots.slice(0, 1) : spots).forEach((spot, index) => {
+      const item = { ...variation(id, index), x: spot.x, z: spot.z };
+      pieces[id].push(item);
+      bodies.push({ id, index, x: item.x, z: item.z, circles: footprint(id, item.scale, r), rank: isHeavy(id) ? 3 : 2 });
+    });
+  }
+  settle(bodies, outline, edgeGap(border));
+
+  // Lo que se acomoda solo no pisa lo que ya está puesto.
+  const obstacles = bodies.flatMap(placedCircles);
+  const isFree = (body: Body) =>
+    placedCircles(body).every((c) => obstacles.every((o) => Math.hypot(c.x - o.x, c.z - o.z) >= (c.r + o.r) * SPACING));
+
+  // 2. Topper atrás y vela a un lado; si el cliente dejó algo justo ahí, van al lugar libre más cercano.
+  const autoSpot = (id: "topper" | "vela", x: number, z: number) => {
+    const item = { ...variation(id, 0), ...findFree(outline, edgeGap(border), { x, z, circles: footprint(id, 1, r), rank: 3 }, isFree) };
+    pieces[id].push(item);
+    obstacles.push(...placedCircles({ x: item.x, z: item.z, circles: footprint(id, 1, r), rank: 3 }));
+  };
+  if (has("topper") && !placed.topper) autoSpot("topper", 0, (heart ? -0.34 : -0.42) * r);
+  if (has("vela") && !placed.vela) {
+    if (has("topper")) autoSpot("vela", (heart ? 0.5 : 0.46) * r, (heart ? -0.3 : -0.2) * r);
+    else autoSpot("vela", 0, (heart ? -0.22 : -0.12) * r);
+  }
+
+  const margin = border === "liso" ? 0.11 : 0.16;
   const keepOut = (x: number, z: number, clearance: number) => {
     if (!contains(outline.points, x, z) || distanceToEdge(outline.points, x, z) < margin) return true;
     if (message && Math.abs(x - message.x) < message.width / 2 + clearance && Math.abs(z - message.z) < message.width / 8 + clearance)
       return true;
-    if (topper && Math.abs(z - topper.z) < 0.05 + clearance * 0.5 && Math.abs(Math.abs(x) - TOPPER.stickX * pieceScale(r)) < 0.05 + clearance * 0.5)
-      return true;
-    if (candle && Math.hypot(x - candle.x, z - candle.z) < 0.06 + clearance) return true;
-    return false;
+    return obstacles.some((o) => Math.hypot(x - o.x, z - o.z) < o.r + clearance + 0.02);
   };
 
   // Con mensaje, las flores y frutas van atrás; sin mensaje, se amontonan al centro.
   const focus = message ? { x: 0, z: -0.45 * r } : { x: 0, z: -0.05 * r };
   const order = (x: number, z: number) => Math.hypot(x - focus.x, (z - focus.z) * (message ? 1.6 : 1));
 
-  const bigKinds = [request.flowers && "flowers", request.berries && "berries"].filter(Boolean) as ("flowers" | "berries")[];
-  const flowers: TopItem[] = [];
-  const berries: TopItem[] = [];
-
-  if (bigKinds.length > 0) {
+  // 3. Margaritas y fresas, turnándose en una malla; cada una se lleva su parte aunque la otra la haya
+  // acomodado el cliente.
+  const bigKinds = (["margaritas", "fresas"] as const).filter(has);
+  const autoBig = bigKinds.filter((id) => !placed[id]);
+  if (autoBig.length > 0) {
     const rand = random(7);
     const candidates = grid(outline, 0.19, rand).filter((p) => !keepOut(p.x, p.z, 0.05));
     candidates.sort((a, b) => order(a.x, a.z) - order(b.x, b.z));
-    const count = Math.min(candidates.length, Math.round((message ? 0.6 : 1) * (3 + 3.4 * outline.area)));
-    candidates.slice(0, count).forEach((p, i) => {
-      const item = topItem(p.x, p.z, rand);
-      if (bigKinds[i % bigKinds.length] === "flowers") flowers.push(item);
-      else berries.push({ ...item, lift: rand() * 0.035, tilt: 0.15 + rand() * 0.45 });
-    });
+    const total = Math.round((message ? 0.6 : 1) * (3 + 3.4 * outline.area));
+    const share = (id: (typeof bigKinds)[number]) => {
+      const k = bigKinds.indexOf(id);
+      return Math.floor((total - k + bigKinds.length - 1) / bigKinds.length);
+    };
+    let turn = 0;
+    for (const p of candidates) {
+      const open = autoBig.filter((id) => pieces[id].length < share(id));
+      if (open.length === 0) break;
+      const id = open[turn++ % open.length];
+      pieces[id].push({ ...variation(id, pieces[id].length), x: p.x, z: p.z });
+    }
   }
 
-  const sprigs: TopItem[] = [];
-  if (request.sprigs) {
+  // 4. Florecitas en los huecos.
+  if (has("florecitas") && !placed.florecitas) {
     const rand = random(31);
-    const big = [...flowers, ...berries];
+    const big = [...pieces.margaritas, ...pieces.fresas];
     const candidates = grid(outline, 0.12, rand).filter(
       (p) => !keepOut(p.x, p.z, 0.02) && big.every((item) => Math.hypot(item.x - p.x, item.z - p.z) > 0.12),
     );
     candidates.sort((a, b) => order(a.x, a.z) - order(b.x, b.z));
     const count = Math.round((big.length > 0 ? 0.55 : 1) * (4 + 3 * outline.area));
-    candidates.slice(0, count).forEach((p) => sprigs.push(topItem(p.x, p.z, rand)));
+    candidates.slice(0, count).forEach((p, index) => {
+      pieces.florecitas.push({ ...variation("florecitas", index), x: p.x, z: p.z });
+    });
   }
 
-  return { flowers, berries, sprigs, topper, candle, message };
+  // 5. Al final, nada se pisa ni se sale: así, al mover una pieza, las demás no se reacomodan.
+  // Las que se acomodaron solas ceden ante las que puso el cliente.
+  const all = movableDecorations.flatMap((id) =>
+    pieces[id].map((item, index) => {
+      const own = bodies.find((body) => body.id === id && body.index === index);
+      return { id, index, x: own?.x ?? item.x, z: own?.z ?? item.z, circles: footprint(id, item.scale, r), rank: own?.rank ?? (isHeavy(id) ? 3 : 1) };
+    }),
+  );
+  settle(all, outline, edgeGap(border));
+  for (const body of all) Object.assign(pieces[body.id][body.index], { x: body.x, z: body.z });
+
+  return { pieces, message };
 }
 
-function topItem(x: number, z: number, rand: () => number): TopItem {
-  return {
-    x,
-    z,
+/**
+ * Giro, inclinación y tamaño de cada pieza. Dependen solo de qué pieza es (decoración y número),
+ * así no cambian cuando el cliente la mueve ni cuando la torta se acomoda sola.
+ */
+export function variation(id: MovableId, index: number): Omit<TopItem, "x" | "z"> {
+  if (isHeavy(id)) return { spin: 0, tilt: 0, tiltDirection: 0, scale: 1, lift: 0 };
+  const rand = random(hashString(id) + index * 7919);
+  const item = {
     spin: rand() * Math.PI * 2,
     tilt: rand() * 0.35,
     tiltDirection: rand() * Math.PI * 2,
     scale: 0.88 + rand() * 0.24,
     lift: 0,
   };
+  // Las fresas van más inclinadas y a distintas alturas, como amontonadas.
+  return id === "fresas" ? { ...item, tilt: 0.15 + rand() * 0.45, lift: rand() * 0.035 } : item;
+}
+
+function hashString(text: string): number {
+  let hash = 0;
+  for (let i = 0; i < text.length; i++) hash = (Math.imul(hash, 31) + text.charCodeAt(i)) >>> 0;
+  return hash;
 }
 
 /** Puntos en una malla hexagonal con un poco de desorden, dentro del contorno. */
@@ -355,4 +408,135 @@ function grid(outline: Outline, spacing: number, rand: () => number): { x: numbe
     }
   }
   return points;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Piezas que se empujan: lo que ocupa cada una y cómo se separan
+// ---------------------------------------------------------------------------------------------
+
+/** Un círculo que ocupa una pieza sobre la torta, relativo al centro de la pieza. */
+export type Footprint = { dx: number; dz: number; r: number };
+
+/**
+ * Una pieza mientras se acomoda. Entre dos que se pisan se corre la de menor `rank`; si tienen el
+ * mismo, las dos. 1: flores y fresas que se acomodaron solas; 2: las que puso el cliente y la que
+ * se está arrastrando; 3: topper y vela, que no se dejan empujar.
+ */
+export type Body = { x: number; z: number; circles: Footprint[]; rank: number };
+
+/** Cuánto pueden encimarse dos piezas: un poco, como en una torta de verdad. */
+const SPACING = 0.85;
+
+const FOOTPRINT_RADIUS = { margaritas: 0.085, florecitas: 0.045, fresas: 0.06 } as const;
+
+/** Lo que ocupa una pieza sobre la torta. Del topper cuentan solo los palitos: la placa va en el aire. */
+export function footprint(id: MovableId, scale: number, radius: number): Footprint[] {
+  const piece = pieceScale(radius);
+  if (id === "topper") return [-1, 1].map((side) => ({ dx: side * TOPPER.stickX * piece, dz: 0, r: 0.03 }));
+  if (id === "vela") return [{ dx: 0, dz: 0, r: 0.035 * piece }];
+  return [{ dx: 0, dz: 0, r: FOOTPRINT_RADIUS[id] * scale }];
+}
+
+function placedCircles(body: Body): { x: number; z: number; r: number }[] {
+  return body.circles.map((c) => ({ x: body.x + c.dx, z: body.z + c.dz, r: c.r }));
+}
+
+/** Cuánto se apartan del borde las piezas acomodadas a mano, para no pisar la crema del borde. */
+export function edgeGap(border: BorderId): number {
+  if (border === "rosetones") return 0.08;
+  if (border === "vintage") return 0.06;
+  return 0.025;
+}
+
+/** Corre una pieza hacia adentro hasta que todos sus círculos quedan a `gap` del borde. */
+export function keepInside(outline: Outline, body: Pick<Body, "x" | "z" | "circles">, gap: number) {
+  const { points, normals } = outline;
+  for (let pass = 0; pass < 4; pass++) {
+    let worst = 0;
+    let pushX = 0;
+    let pushZ = 0;
+    for (const circle of body.circles) {
+      const px = body.x + circle.dx;
+      const pz = body.z + circle.dz;
+      let nearest = 0;
+      let nearestDistance = Infinity;
+      for (let i = 0; i < points.length; i++) {
+        const distance = (points[i].x - px) ** 2 + (points[i].y - pz) ** 2;
+        if (distance < nearestDistance) {
+          nearestDistance = distance;
+          nearest = i;
+        }
+      }
+      const point = points[nearest];
+      const normal = normals[nearest];
+      // Positivo: el círculo se sale del margen.
+      const excess = (px - point.x) * normal.x + (pz - point.y) * normal.y + gap + circle.r;
+      if (excess > worst) {
+        worst = excess;
+        pushX = -normal.x * excess;
+        pushZ = -normal.y * excess;
+      }
+    }
+    if (worst <= 1e-5) return;
+    body.x += pushX;
+    body.z += pushZ;
+  }
+  // En la hendidura del corazón puede quedar afuera: se acerca al centro hasta entrar.
+  for (let tries = 0; tries < 20 && !contains(points, body.x, body.z); tries++) {
+    body.x *= 0.9;
+    body.z *= 0.9;
+  }
+}
+
+/** Separa las piezas que se pisan, sin sacarlas de la torta. Cambia las piezas que recibe. */
+export function settle(bodies: Body[], outline: Outline, gap: number, rounds = 10) {
+  for (const body of bodies) keepInside(outline, body, gap);
+  for (let round = 0; round < rounds; round++) {
+    let moved = false;
+    for (let i = 0; i < bodies.length; i++) {
+      for (let j = i + 1; j < bodies.length; j++) {
+        const a = bodies[i];
+        const b = bodies[j];
+        let depth = 0;
+        let nx = 0;
+        let nz = 0;
+        for (const ca of a.circles) {
+          for (const cb of b.circles) {
+            const dx = b.x + cb.dx - (a.x + ca.dx);
+            const dz = b.z + cb.dz - (a.z + ca.dz);
+            const distance = Math.hypot(dx, dz);
+            const overlap = (ca.r + cb.r) * SPACING - distance;
+            if (overlap <= depth) continue;
+            depth = overlap;
+            // Justo encima: se separan en una dirección fija, para que siempre quede igual.
+            const angle = distance > 1e-6 ? Math.atan2(dz, dx) : (i * 2.4 + j * 1.3) % (Math.PI * 2);
+            nx = Math.cos(angle);
+            nz = Math.sin(angle);
+          }
+        }
+        if (depth <= 1e-4) continue;
+        const [wa, wb] = a.rank === b.rank ? [0.5, 0.5] : a.rank > b.rank ? [0, 1] : [1, 0];
+        a.x -= nx * depth * wa;
+        a.z -= nz * depth * wa;
+        b.x += nx * depth * wb;
+        b.z += nz * depth * wb;
+        moved = true;
+      }
+    }
+    for (const body of bodies) keepInside(outline, body, gap);
+    if (!moved) return;
+  }
+}
+
+/** El lugar libre más cercano a `body`, en espiral alrededor de donde iba. */
+function findFree(outline: Outline, gap: number, body: Body, isFree: (body: Body) => boolean): { x: number; z: number } {
+  const start = { x: body.x, z: body.z };
+  for (let k = 0; k < 120; k++) {
+    const angle = k * 2.39996;
+    const distance = 0.035 * Math.sqrt(k);
+    const candidate = { ...body, x: start.x + Math.cos(angle) * distance, z: start.z + Math.sin(angle) * distance };
+    keepInside(outline, candidate, gap);
+    if (isFree(candidate)) return { x: candidate.x, z: candidate.z };
+  }
+  return start;
 }

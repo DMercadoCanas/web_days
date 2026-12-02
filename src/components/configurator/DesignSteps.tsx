@@ -6,7 +6,7 @@
  */
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { ArrowIcon } from "@/components/icons";
-import { decorationColor, describeDesign } from "@/lib/configurator/design";
+import { decorationColor, describeDesign, hasCustomSpots } from "@/lib/configurator/design";
 import {
   borders,
   decorations,
@@ -31,6 +31,7 @@ import {
   FrostingStepIcon,
   LinkIcon,
   MessageStepIcon,
+  MoveIcon,
   ResetIcon,
   ShapeStepIcon,
   SummaryStepIcon,
@@ -54,8 +55,12 @@ const stepIndex = (id: StepId) => STEPS.findIndex((step) => step.id === id);
 
 export function DesignSteps() {
   const [active, setActive] = useState(0);
+  const setArranging = useDesignStore((state) => state.setArranging);
   const bar = useRef<HTMLDivElement>(null);
   const panels = useRef<HTMLDivElement>(null);
+
+  // Al salir de la página ya no se está en «Decoración».
+  useEffect(() => () => setArranging(false), [setArranging]);
 
   function select(index: number, focusTab = false) {
     // Si el paso empezaría escondido bajo las pestañas (se cambió desde abajo de un paso largo),
@@ -68,6 +73,8 @@ export function DesignSteps() {
     }
 
     setActive(index);
+    // En «Decoración», las piezas de encima de la torta se pueden arrastrar.
+    setArranging(STEPS[index].id === "decoracion");
     const tab = document.getElementById(tabId(STEPS[index].id));
     if (focusTab) tab?.focus({ preventScroll: true });
 
@@ -338,12 +345,38 @@ function FrostingStep() {
 function DecorationStep() {
   return (
     <Group legend="Decoración" note="Elige todas las que quieras">
+      <ArrangeTip />
       <ul className="grid gap-3 @md:grid-cols-2">
         {decorations.map((decoration) => (
           <DecorationCard key={decoration.id} decoration={decoration} />
         ))}
       </ul>
     </Group>
+  );
+}
+
+/** Cómo acomodar las piezas en la torta 3D y, si ya se movieron, cómo dejar que se acomoden solas. */
+function ArrangeTip() {
+  const arranged = useDesignStore((state) => hasCustomSpots(state.design));
+  const autoArrange = useDesignStore((state) => state.autoArrange);
+
+  return (
+    <div className="mb-4 flex flex-col gap-1 rounded-2xl bg-lavender/70 px-4 py-3 text-sm leading-snug text-accent-dark">
+      <p className="flex items-start gap-2.5">
+        <MoveIcon className="mt-px size-[18px] shrink-0" />
+        Las flores, las fresas, el topper y la vela se pueden mover: arrástralos sobre la torta a donde quieras.
+      </p>
+      {arranged ? (
+        <button
+          type="button"
+          onClick={autoArrange}
+          className="ml-7 inline-flex min-h-10 items-center gap-1.5 self-start font-medium text-accent underline-offset-4 transition-colors hover:text-accent-dark hover:underline"
+        >
+          <ResetIcon className="size-4" />
+          Acomodar automáticamente
+        </button>
+      ) : null}
+    </div>
   );
 }
 
